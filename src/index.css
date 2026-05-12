@@ -1,0 +1,215 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+  /* Color Palette based on reference image */
+  --color-primary: #8E54E9; /* Vibrant Purple */
+  --color-primary-light: #A87EF0;
+  --color-primary-dark: #6C39C9;
+  
+  --color-secondary: #C8A2C8; /* Soft Lilac */
+  --color-secondary-light: #E0C7E0;
+  
+  --color-gold: #E6C27A; /* Metallic Gold Accent */
+  --color-gold-light: #F2DDB0;
+  --color-gold-dark: #C9A254;
+
+  --color-bg-base: #F5EEF8; /* Very light lilac/cream background */
+  --color-bg-card: rgba(255, 255, 255, 0.65); /* Glassmorphic white */
+  
+  --color-text-main: #4A3B52; /* Dark plum for readability */
+  --color-text-muted: #84758E;
+  --color-text-light: #FFFFFF;
+
+  /* Neomorphic Shadows */
+  --shadow-soft: 
+    8px 8px 16px rgba(142, 84, 233, 0.15), 
+    -8px -8px 16px rgba(255, 255, 255, 0.8);
+    
+  --shadow-inset: 
+    inset 4px 4px 8px rgba(142, 84, 233, 0.15), 
+    inset -4px -4px 8px rgba(255, 255, 255, 0.8);
+
+  --shadow-gold:
+    6px 6px 12px rgba(230, 194, 122, 0.3),
+    -6px -6px 12px rgba(255, 255, 255, 0.8);
+
+  /* Glassmorphism */
+  --glass-blur: blur(12px);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.5);
+
+  /* Border Radius */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 32px;
+  --radius-pill: 9999px;
+
+  /* Transitions */
+  --transition-smooth: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-main);
+  min-height: 100vh;
+  /* Abstract fluid background effect */
+  background-image: 
+    radial-gradient(circle at 15% 50%, rgba(142, 84, 233, 0.08), transparent 50%),
+    radial-gradient(circle at 85% 30%, rgba(200, 162, 200, 0.12), transparent 50%),
+    radial-gradient(circle at 50% 80%, rgba(230, 194, 122, 0.08), transparent 50%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* Base Utility Classes */
+
+.glass-card {
+  background: var(--color-bg-card);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  padding: 24px;
+}
+
+.neo-button {
+  background: var(--color-bg-base);
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+  padding: 12px 24px;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.neo-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 
+    10px 10px 20px rgba(142, 84, 233, 0.2), 
+    -10px -10px 20px rgba(255, 255, 255, 0.9);
+}
+
+.neo-button:active {
+  box-shadow: var(--shadow-inset);
+  transform: translateY(1px);
+}
+
+.neo-button.primary {
+  background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary));
+  color: white;
+  box-shadow: 0 8px 16px rgba(142, 84, 233, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.neo-button.primary:hover {
+  box-shadow: 0 12px 24px rgba(142, 84, 233, 0.4);
+}
+
+.neo-button.gold {
+  background: linear-gradient(135deg, var(--color-gold-light), var(--color-gold));
+  color: white;
+  box-shadow: var(--shadow-gold);
+}
+
+.neo-input {
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-pill);
+  padding: 12px 20px;
+  color: var(--color-text-main);
+  font-family: inherit;
+  outline: none;
+  box-shadow: var(--shadow-inset);
+  transition: var(--transition-smooth);
+  width: 100%;
+}
+
+.neo-input:focus {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: var(--color-primary-light);
+  box-shadow: 
+    inset 2px 2px 4px rgba(142, 84, 233, 0.1), 
+    inset -2px -2px 4px rgba(255, 255, 255, 0.8),
+    0 0 0 3px rgba(142, 84, 233, 0.15);
+}
+
+/* Typographic Helpers */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-secondary);
+  border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-light);
+}
+
+/* App Layout */
+.app-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(255, 0, 0, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes micPulse {
+  0%   { box-shadow: 0 0 0 0   rgba(239, 71, 111, 0.6), 0 4px 12px rgba(239,71,111,0.4); }
+  70%  { box-shadow: 0 0 0 10px rgba(239, 71, 111, 0),  0 4px 12px rgba(239,71,111,0.4); }
+  100% { box-shadow: 0 0 0 0   rgba(239, 71, 111, 0),  0 4px 12px rgba(239,71,111,0.4); }
+}
+
+.task-card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    12px 12px 24px rgba(142, 84, 233, 0.2),
+    -12px -12px 24px rgba(255, 255, 255, 0.9);
+}
+
+.neo-button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
