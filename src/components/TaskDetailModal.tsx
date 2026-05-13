@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { type Task, type NenoStep, type StepPhase, STAGE_COLORS, STEP_STATUS_COLORS, STEP_PRIORITY_COLORS, PHASE_ICONS, PHASE_ORDER } from '../types';
-import { X, ChevronDown, ChevronRight, CheckCircle, Trash2, Plus, Mic, Save, User, Clock, Flag, AlertCircle, GripVertical, MessageSquare } from 'lucide-react';
+import { type Task, type NenoStep, STAGE_COLORS, STEP_STATUS_COLORS, STEP_PRIORITY_COLORS, PHASE_ICONS, PHASE_ORDER } from '../types';
+import { Upload, X, CheckCircle, AlertCircle, Plus, ChevronDown, ChevronRight, Trash2, Mic, Save, User, GripVertical, MessageSquare } from 'lucide-react';
 import { format } from 'date-fns';
 import { useTasks } from '../context/TaskContext';
 import { useVoiceToText } from '../hooks/useVoiceToText';
+import WorkflowUploader from './WorkflowUploader';
 
 interface Props { task: Task; onClose: () => void; }
 
@@ -11,7 +12,7 @@ const STATUS_OPTIONS = ['Not Started','In Progress','Blocked','In Review','Appro
 const PRIORITY_OPTIONS = ['Critical','High','Medium','Low'] as const;
 
 const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
-  const { updateTaskStage, addNanoLog, addNenoStep, updateNenoStep, deleteNenoStep, reorderNenoSteps, addStepActivity } = useTasks();
+  const { addNanoLog, addNenoStep, updateNenoStep, deleteNenoStep, reorderNenoSteps, addStepActivity } = useTasks();
   const { isListening, transcript, toggleListening, resetTranscript } = useVoiceToText();
   const [activeTab, setActiveTab] = useState<'workflow'|'activity'>('workflow');
   const [expandedPhases, setExpandedPhases] = useState<Record<string,boolean>>({ Planning:true, Research:true, Approval:true, Execution:true, Review:true, Testing:true, Correction:true, Delivery:true, 'Follow-up':true, Completion:true });
@@ -21,6 +22,9 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
   const [dragId, setDragId] = useState<string|null>(null);
   const [editingNote, setEditingNote] = useState<{id:string,val:string}|null>(null);
   const [commentInputs, setCommentInputs] = useState<Record<string,string>>({});
+  const [newTaskInputs, setNewTaskInputs] = useState<Record<string,string>>({});
+  const [newSubtaskInputs, setNewSubtaskInputs] = useState<Record<string,string>>({});
+  const [showUploader, setShowUploader] = useState(false);
 
   React.useEffect(() => {
     if (!isListening && transcript) {
@@ -28,6 +32,25 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
       resetTranscript();
     }
   }, [isListening, transcript]);
+
+  // ── Workflow upload handlers ──────────────────────────────
+  const handleReplaceWorkflow = (steps: NenoStep[]) => {
+    const updatedSteps = steps.map((s, i) => ({ ...s, order: i }));
+    reorderNenoSteps(task.id, []);
+    window.dispatchEvent(new CustomEvent('neno-replace-steps', {
+      detail: { taskId: task.id, steps: updatedSteps }
+    }));
+  };
+
+  const handleMergeWorkflow = (steps: NenoStep[]) => {
+    const existingCount = task.nenoSteps?.length || 0;
+    steps.forEach((s) => {
+      addStepActivity(task.id, s.id, `Imported from file upload`, 'System', 'system');
+    });
+    window.dispatchEvent(new CustomEvent('neno-merge-steps', {
+      detail: { taskId: task.id, steps: steps.map((s, idx) => ({ ...s, order: existingCount + idx })) }
+    }));
+  };
 
   const steps = [...(task.nenoSteps||[])].sort((a,b)=>a.order-b.order);
   const completedSteps = steps.filter(s=>s.status==='Done').length;
@@ -52,6 +75,40 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
     if (!txt) return;
     addStepActivity(task.id, stepId, txt, task.assignedTo||'User', 'comment');
     setCommentInputs(p=>({...p,[stepId]:''}));
+  };
+
+  const handleAddWorkflowTask = (stepId: string, currentTasks: any[] = []) => {
+    const name = newTaskInputs[stepId]?.trim();
+    if (!name) return;
+    const newTask = { id: crypto.randomUUID(), name, status: 'Not Started', subtasks: [] };
+    updateNenoStep(task.id, stepId, { workflowTasks: [...currentTasks, newTask] });
+    setNewTaskInputs(p=>({...p,[stepId]:''}));
+  };
+
+  const handleAddWorkflowSubtask = (stepId: string, taskId: string, currentTasks: any[]) => {
+    const name = newSubtaskInputs[taskId]?.trim();
+    if (!name) return;
+    const newSubtask = { id: crypto.randomUUID(), name, status: 'Not Started' };
+    const updatedTasks = currentTasks.map(t => 
+      t.id === taskId ? { ...t, subtasks: [...(t.subtasks || []), newSubtask] } : t
+    );
+    updateNenoStep(task.id, stepId, { workflowTasks: updatedTasks });
+    setNewSubtaskInputs(p=>({...p,[taskId]:''}));
+  };
+
+  const handleUpdateWorkflowTask = (stepId: string, taskId: string, currentTasks: any[], updates: any) => {
+    const updatedTasks = currentTasks.map(t => t.id === taskId ? { ...t, ...updates } : t);
+    updateNenoStep(task.id, stepId, { workflowTasks: updatedTasks });
+  };
+
+  const handleUpdateWorkflowSubtask = (stepId: string, taskId: string, subtaskId: string, currentTasks: any[], updates: any) => {
+    const updatedTasks = currentTasks.map(t => {
+      if (t.id === taskId) {
+        return { ...t, subtasks: t.subtasks.map((st: any) => st.id === subtaskId ? { ...st, ...updates } : st) };
+      }
+      return t;
+    });
+    updateNenoStep(task.id, stepId, { workflowTasks: updatedTasks });
   };
 
   const tabStyle = (active: boolean) => ({
@@ -107,9 +164,34 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
             <div>
               {/* Add step */}
               <form onSubmit={e=>{e.preventDefault();if(newStepName.trim()){addNenoStep(task.id,newStepName.trim());setNewStepName('');}}} style={{display:'flex',gap:8,marginBottom:24}}>
-                <input className="neo-input" placeholder="Add a new Neno Step..." value={newStepName} onChange={e=>setNewStepName(e.target.value)} style={{flex:1}}/>
+                <input className="neo-input" placeholder="Add a new Neno Step..." value={newStepName} onChange={e=>setNewStepName(e.target.value)} style={{flex:1,minWidth:160}}/>
                 <button type="submit" className="neo-button primary" style={{display:'flex',alignItems:'center',gap:4}}><Plus size={15}/>Add Step</button>
+                <button
+                  type="button"
+                  onClick={() => setShowUploader(true)}
+                  style={{
+                    display:'flex',alignItems:'center',gap:6,padding:'8px 14px',
+                    borderRadius:12,border:'2px solid rgba(142,84,233,0.3)',
+                    background:'rgba(142,84,233,0.06)',color:'var(--color-primary)',
+                    cursor:'pointer',fontWeight:600,fontSize:'0.83rem',whiteSpace:'nowrap',
+                  }}
+                >
+                  <Upload size={14}/> Upload File
+                </button>
               </form>
+
+              {/* WorkflowUploader modal */}
+              {showUploader && (
+                <WorkflowUploader
+                  taskId={task.id}
+                  taskName={task.name}
+                  assignedTo={task.assignedTo}
+                  assignedRole={task.assignedRole}
+                  onReplace={handleReplaceWorkflow}
+                  onMerge={handleMergeWorkflow}
+                  onClose={() => setShowUploader(false)}
+                />
+              )}
 
               {/* Phase groups */}
               {PHASE_ORDER.map(phase => {
@@ -125,6 +207,7 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
                       style={{display:'flex',alignItems:'center',gap:10,padding:'10px 16px',background:'linear-gradient(135deg,rgba(142,84,233,.08),rgba(200,162,200,.06))',borderRadius:14,cursor:'pointer',marginBottom:expanded?8:0,border:'1px solid rgba(142,84,233,.12)'}}
                     >
                       {expanded?<ChevronDown size={16}/>:<ChevronRight size={16}/>}
+                      {/* @ts-ignore */}
                       <span style={{fontSize:'1.1rem'}}>{PHASE_ICONS[phase]}</span>
                       <span style={{fontWeight:700,color:'var(--color-primary-dark)',flex:1}}>{phase}</span>
                       <span style={{fontSize:'0.8rem',color:'var(--color-text-muted)'}}>{phDone}/{phaseSteps.length}</span>
@@ -145,7 +228,7 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
                           onDragStart={e=>{setDragId(step.id);e.dataTransfer.effectAllowed='move';}}
                           onDragOver={e=>e.preventDefault()}
                           onDrop={e=>handleDrop(e,step.id)}
-                          style={{marginBottom:6,opacity:dragId===step.id?.toString()?.length?1:1}}
+                          style={{marginBottom:6, opacity: dragId===step.id ? 0.4 : 1}}
                         >
                           {/* Step row */}
                           <div style={{background:'white',borderRadius:12,boxShadow:'0 2px 8px rgba(0,0,0,.06)',border:`1px solid ${step.status==='Done'?'#1D9E7533':'rgba(0,0,0,.06)'}`,overflow:'hidden'}}>
@@ -237,6 +320,54 @@ const TaskDetailModal: React.FC<Props> = ({ task, onClose }) => {
                                         {step.notes||'Click to add notes...'}
                                       </div>
                                   }
+                                </div>
+
+                                {/* Workflow Tasks & Subtasks (Levels 5 & 6) */}
+                                <div>
+                                  <span style={{fontSize:'0.72rem',fontWeight:600,color:'var(--color-text-muted)',textTransform:'uppercase',display:'block',marginBottom:8}}>Workflow Tasks & Subtasks</span>
+                                  <div style={{display:'flex',flexDirection:'column',gap:12}}>
+                                    {(step.workflowTasks || []).map((wTask: any) => (
+                                      <div key={wTask.id} style={{border:'1px solid rgba(142,84,233,0.15)',borderRadius:12,padding:'12px 16px',background:'white'}}>
+                                        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                                          <div style={{display:'flex',alignItems:'center',gap:8}}>
+                                            <div 
+                                              onClick={() => handleUpdateWorkflowTask(step.id, wTask.id, step.workflowTasks || [], { status: wTask.status === 'Done' ? 'Not Started' : 'Done' })}
+                                              style={{width:18,height:18,borderRadius:'50%',border:`2px solid ${STEP_STATUS_COLORS[wTask.status as keyof typeof STEP_STATUS_COLORS]}`,background:wTask.status==='Done'?STEP_STATUS_COLORS[wTask.status as keyof typeof STEP_STATUS_COLORS]:'transparent',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}
+                                            >
+                                              {wTask.status==='Done'&&<CheckCircle size={10} color="white"/>}
+                                            </div>
+                                            <span style={{fontWeight:600,fontSize:'0.9rem',color:wTask.status==='Done'?'#aaa':'var(--color-text-main)',textDecoration:wTask.status==='Done'?'line-through':'none'}}>{wTask.name}</span>
+                                          </div>
+                                          <select style={{fontSize:'0.7rem',padding:'2px 6px',borderRadius:6,border:'1px solid #ddd'}} value={wTask.status} onChange={e=>handleUpdateWorkflowTask(step.id, wTask.id, step.workflowTasks || [], {status: e.target.value})}>
+                                            {STATUS_OPTIONS.map(s=><option key={s}>{s}</option>)}
+                                          </select>
+                                        </div>
+                                        
+                                        {/* Subtasks */}
+                                        <div style={{paddingLeft:26,display:'flex',flexDirection:'column',gap:6}}>
+                                          {(wTask.subtasks || []).map((subt: any) => (
+                                            <div key={subt.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',background:'#f9f5ff',padding:'6px 12px',borderRadius:8}}>
+                                              <div style={{display:'flex',alignItems:'center',gap:8}}>
+                                                <div 
+                                                  onClick={() => handleUpdateWorkflowSubtask(step.id, wTask.id, subt.id, step.workflowTasks || [], { status: subt.status === 'Done' ? 'Not Started' : 'Done' })}
+                                                  style={{width:14,height:14,borderRadius:'50%',border:`1.5px solid ${STEP_STATUS_COLORS[subt.status as keyof typeof STEP_STATUS_COLORS]}`,background:subt.status==='Done'?STEP_STATUS_COLORS[subt.status as keyof typeof STEP_STATUS_COLORS]:'transparent',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}
+                                                />
+                                                <span style={{fontSize:'0.85rem',color:subt.status==='Done'?'#aaa':'var(--color-text-main)',textDecoration:subt.status==='Done'?'line-through':'none'}}>{subt.name}</span>
+                                              </div>
+                                            </div>
+                                          ))}
+                                          <div style={{display:'flex',gap:6,marginTop:4}}>
+                                            <input className="neo-input" placeholder="Add subtask..." style={{flex:1,padding:'4px 8px',fontSize:'0.8rem'}} value={newSubtaskInputs[wTask.id]||''} onChange={e=>setNewSubtaskInputs(p=>({...p,[wTask.id]:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&handleAddWorkflowSubtask(step.id, wTask.id, step.workflowTasks || [])} />
+                                            <button className="neo-button primary" style={{padding:'4px 10px',fontSize:'0.8rem'}} onClick={()=>handleAddWorkflowSubtask(step.id, wTask.id, step.workflowTasks || [])}>Add</button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                    <div style={{display:'flex',gap:8}}>
+                                      <input className="neo-input" placeholder="Add a new workflow task..." style={{flex:1,padding:'8px 12px',fontSize:'0.85rem'}} value={newTaskInputs[step.id]||''} onChange={e=>setNewTaskInputs(p=>({...p,[step.id]:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&handleAddWorkflowTask(step.id, step.workflowTasks || [])} />
+                                      <button className="neo-button primary" style={{padding:'8px 14px',fontSize:'0.85rem'}} onClick={()=>handleAddWorkflowTask(step.id, step.workflowTasks || [])}>Add Task</button>
+                                    </div>
+                                  </div>
                                 </div>
 
                                 {/* Comments */}

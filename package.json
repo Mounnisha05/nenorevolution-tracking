@@ -13,11 +13,16 @@
     "@google/genai": "^2.0.1",
     "chart.js": "^4.5.1",
     "date-fns": "^4.1.0",
+    "firebase": "^12.13.0",
     "lucide-react": "^1.14.0",
+    "mammoth": "^1.12.0",
+    "pdfjs-dist": "^5.7.284",
     "react": "^19.2.6",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.6",
-    "uuid": "^14.0.0"
+    "react-router-dom": "^7.15.0",
+    "uuid": "^14.0.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

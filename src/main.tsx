@@ -3,11 +3,14 @@ import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { TaskProvider } from './context/TaskContext.tsx';
+import { OrganizationProvider } from './context/OrganizationContext.tsx';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <TaskProvider>
-      <App />
-    </TaskProvider>
+    <OrganizationProvider>
+      <TaskProvider>
+        <App />
+      </TaskProvider>
+    </OrganizationProvider>
   </React.StrictMode>,
 );

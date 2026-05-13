@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
-import type { NenoStep, StepPhase, StepPriority, StepStatus } from '../types';
+import type { NenoStep, StepPhase, StepPriority } from '../types';
 import { v4 as uuidv4 } from 'uuid';
-import { WORKFLOW_TEMPLATES, CATEGORY_ALIASES, findTemplateKey } from './workflowTemplates';
+import { WORKFLOW_TEMPLATES, findTemplateKey } from './workflowTemplates';
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 let ai: GoogleGenAI | null = null;
@@ -62,7 +62,9 @@ export function getFallbackNenoSteps(
 // ── AI-powered generation (upgrades fallback after task created) ──
 export async function generateNenoStepsWithAI(
   taskName: string, category: string,
-  assignedTo: string = '', assignedRole: string = ''
+  assignedTo: string = '', assignedRole: string = '',
+  // Ecotrophy Smart Wizard context
+  department?: string, businessGoal?: string, taskPriority?: string
 ): Promise<NenoStep[]> {
 
   // 1. Try local template first (instant, most accurate for known categories)
@@ -75,25 +77,37 @@ export async function generateNenoStepsWithAI(
   if (!ai) return [];
 
   const knownCategories = Object.keys(WORKFLOW_TEMPLATES).join(', ');
-  const knownAliases = Object.entries(CATEGORY_ALIASES).slice(0, 10).map(([a, k]) => `"${a}" → ${k}`).join(', ');
 
-  const prompt = `You are a senior project manager. Generate a professional, industry-accurate workflow for this task.
+  // Build Ecotrophy-specific context string
+  const ecotrophyContext = `COMPANY CONTEXT:
+- Company: Ecotrophy Innovations Pvt. Ltd. (India)
+- Revenue Target: ₹100 Crore within 1 year
+- Department: ${department || category}
+- Business Goal: ${businessGoal || 'Business Growth'}
+- Task Priority: ${taskPriority || 'High'}
+- Assignee: ${assignedTo || 'Team'} (${assignedRole || 'Team Member'})
+
+IMPORTANT: Every step MUST directly contribute to the ₹100 Crore revenue goal.
+Steps should be hyper-specific to "${department || category}" — not generic.
+Include measurable outcomes, KPIs, and business impact in each step description.`;
+
+  const prompt = `You are a senior project manager at Ecotrophy Innovations Pvt. Ltd., a fast-growing Indian digital agency targeting ₹100 Crore revenue.
+
+${ecotrophyContext}
 
 Task: "${taskName}"
 Category: "${category}"
-Assignee: "${assignedTo || 'Team'}"
-Role: "${assignedRole || 'Team'}"
 
-Known workflows for reference: ${knownCategories}
-Example aliases: ${knownAliases}
+Known workflow templates for reference: ${knownCategories}
 
 REQUIREMENTS:
 - Generate 12-16 steps covering the COMPLETE process from start to finish
-- Steps must be SPECIFIC to "${category}" — not generic
+- Steps must be SPECIFIC to "${department || category}" department — not generic boilerplate
+- Every step description must mention measurable outcomes or KPIs
 - Cover these workflow phases in order: Planning → Research → Approval → Execution → Review → Testing → Correction → Delivery → Follow-up → Completion
 - Each step name should be an actionable title (3-6 words)
-- Mark client-facing checkpoints with approvalRequired: true
-- Set realistic estimatedDays for each step
+- Mark client/management-facing checkpoints with approvalRequired: true
+- Set realistic estimatedDays for each step based on actual Indian agency timelines
 
 Return ONLY a JSON array — no markdown, no explanation:
 [{"phase":"Planning","name":"...","description":"...","priority":"High","estimatedDays":1,"approvalRequired":false,"approvalStatus":"Not Required"},...]
@@ -143,7 +157,7 @@ export async function correctVoiceTranscriptWithAI(transcript: string): Promise<
 }> {
   if (!ai) return { correctedText: transcript };
 
-  const prompt = `Fix this voice input for a task manager and extract fields.
+  const prompt = `Fix this voice input for a task manager at Ecotrophy Innovations Pvt. Ltd. and extract fields.
 Input: "${transcript}"
 Return ONLY JSON: {"correctedText":"...","taskName":"...","category":"...","assignedTo":"...","assignedRole":"...","taskNumber":"..."}`;
 
